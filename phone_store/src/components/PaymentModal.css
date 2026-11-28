@@ -1,0 +1,533 @@
+/* ========================================================
+   MODAL DE PAGO (adaptado a la paleta AURA: oscuro / marfil)
+   ======================================================== */
+.pm-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(8, 8, 8, 0.72);
+    backdrop-filter: blur(6px);
+    overflow-y: auto;
+    overflow-x: hidden;
+}
+
+.pm-modal {
+    position: relative;
+    width: min(560px, 100%);
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    margin: auto;
+    background: rgba(26, 26, 26, 0.98);
+    border: 1px solid rgba(255, 255, 240, 0.16);
+    border-radius: 26px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.6);
+    animation: pm-pop 0.28s cubic-bezier(0.15, 0.83, 0.66, 1);
+}
+
+@keyframes pm-pop {
+    from { opacity: 0; transform: translateY(14px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.pm-close {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    z-index: 2;
+    width: 30px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(255, 255, 240, 0.08);
+    color: var(--ivory);
+    font-size: 22px;
+    line-height: 1;
+}
+
+.pm-close:hover:not(:disabled) {
+    background: rgba(255, 255, 240, 0.2);
+}
+
+.pm-form {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding: 28px;
+}
+
+.pm-title {
+    font-family: 'Aleo', Georgia, serif;
+    font-size: 22px;
+    letter-spacing: 1px;
+    color: var(--ivory);
+    text-align: center;
+    margin: 4px 30px 0;
+}
+
+.pm-product {
+    margin: -12px 30px 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--ivory-muted);
+    line-height: 1.4;
+}
+
+.pm-product span {
+    color: var(--ivory);
+    font-weight: 700;
+}
+
+.pm-payment-options {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.pm-option {
+    height: 60px;
+    background: rgba(255, 255, 240, 0.06);
+    border: 1px solid rgba(255, 255, 240, 0.08);
+    border-radius: 11px;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ivory);
+    transition: all 0.3s cubic-bezier(0.15, 0.83, 0.66, 1);
+}
+
+.pm-option:hover {
+    background: rgba(255, 255, 240, 0.12);
+}
+
+.pm-option.selected {
+    background: rgba(255, 255, 240, 0.14);
+    border-color: rgba(255, 255, 240, 0.65);
+}
+
+.pm-option svg {
+    height: 18px;
+    max-width: 90%;
+}
+
+.pm-option[name='apple-pay'] svg,
+.pm-option[name='google-pay'] svg {
+    height: 22px;
+}
+
+.pm-separator {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 2fr 1fr;
+    gap: 10px;
+    color: var(--ivory-muted);
+    margin: 0;
+}
+
+.pm-separator > p {
+    word-break: keep-all;
+    display: block;
+    text-align: center;
+    font-weight: 600;
+    font-size: 11px;
+    margin: auto;
+}
+
+.pm-line {
+    display: inline-block;
+    width: 100%;
+    height: 1px;
+    border: 0;
+    background-color: rgba(255, 255, 240, 0.16);
+    margin: auto;
+}
+
+.pm-credit-card-info {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.pm-card-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.pm-input-container {
+    width: 100%;
+    height: fit-content;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.pm-split {
+    display: grid;
+    grid-template-columns: 4fr 2fr;
+    gap: 15px;
+}
+
+.pm-split input {
+    width: 100%;
+    min-width: 0;
+}
+
+.pm-input-label {
+    font-size: 10px;
+    color: var(--ivory-muted);
+    font-weight: 600;
+    letter-spacing: 0.4px;
+}
+
+.pm-input-field {
+    width: auto;
+    height: 40px;
+    padding: 0 0 0 16px;
+    border-radius: 9px;
+    outline: none;
+    color: var(--ivory);
+    background-color: rgba(255, 255, 240, 0.07);
+    border: 1px solid transparent;
+    font-family: 'Aleo', Georgia, serif;
+    font-size: 14px;
+    transition: all 0.3s cubic-bezier(0.15, 0.83, 0.66, 1);
+}
+
+.pm-input-field::placeholder {
+    color: rgba(255, 255, 240, 0.45);
+}
+
+.pm-input-field:focus {
+    border-color: rgba(255, 255, 240, 0.55);
+    box-shadow: 0 0 0 2px rgba(255, 255, 240, 0.12);
+    background-color: transparent;
+}
+
+.pm-input-field::-webkit-outer-spin-button,
+.pm-input-field::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.pm-input-field[type='number'] {
+    -moz-appearance: textfield;
+}
+
+/* --- Botón checkout: "New Transaction" con $ -> check verde --- */
+.pm-tx-btn {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+    max-width: 460px;
+    height: 120px;
+    margin: 4px auto 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: 6px;
+    background-color: #1e1e2f;
+    color: #d1d5db;
+    transition: 0.3s ease-in-out;
+}
+
+.pm-tx-btn:hover:not(:disabled) {
+    transform: scale(1.03);
+    width: min(220px, 100%);
+}
+
+.pm-tx-btn:disabled {
+    cursor: default;
+}
+
+.pm-tx-left {
+    background-color: #3b82f6;
+    width: 130px;
+    height: 120px;
+    border-radius: 4px;
+    position: relative;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer;
+    transition: 0.3s;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.pm-tx-btn:hover:not(:disabled) .pm-tx-left,
+.pm-tx-btn.is-confirmed .pm-tx-left {
+    width: 100%;
+}
+
+.pm-tx-right {
+    width: calc(100% - 130px);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    cursor: pointer;
+    justify-content: space-between;
+    white-space: nowrap;
+    transition: 0.3s;
+}
+
+.pm-tx-btn:hover:not(:disabled) .pm-tx-right {
+    background-color: #2a2a3d;
+}
+
+.pm-tx-arrow {
+    width: 20px;
+    height: 20px;
+    margin-right: 20px;
+    flex-shrink: 0;
+}
+
+.pm-tx-btn.is-confirmed .pm-tx-arrow {
+    opacity: 0.35;
+}
+
+.pm-tx-new {
+    font-size: 23px;
+    font-family: 'Lexend Deca', 'Aleo', sans-serif;
+    margin-left: 20px;
+    color: #d1d5db;
+    transition: color 0.3s;
+}
+
+.pm-tx-btn.is-confirmed .pm-tx-new {
+    color: #86efac;
+}
+
+.pm-tx-card {
+    width: 70px;
+    height: 46px;
+    background-color: #93c5fd;
+    border-radius: 6px;
+    position: absolute;
+    display: flex;
+    z-index: 10;
+    flex-direction: column;
+    align-items: center;
+    box-shadow: 9px 9px 18px rgba(0, 0, 0, 0.45);
+}
+
+.pm-tx-card-line {
+    width: 65px;
+    height: 13px;
+    background-color: #60a5fa;
+    border-radius: 2px;
+    margin-top: 7px;
+}
+
+.pm-tx-buttons {
+    width: 8px;
+    height: 8px;
+    background-color: #1e40af;
+    box-shadow: 0 -10px 0 0 #1e3a8a, 0 10px 0 0 #3b82f6;
+    border-radius: 50%;
+    margin-top: 5px;
+    transform: rotate(90deg);
+    margin: 10px 0 0 -30px;
+}
+
+.pm-tx-btn:hover:not(:disabled) .pm-tx-card,
+.pm-tx-btn.is-confirmed .pm-tx-card {
+    animation: pm-slide-top 1.2s cubic-bezier(0.645, 0.045, 0.355, 1) both;
+}
+
+.pm-tx-btn:hover:not(:disabled) .pm-tx-post,
+.pm-tx-btn:active .pm-tx-post,
+.pm-tx-btn.is-confirmed .pm-tx-post {
+    animation: pm-slide-post 1s cubic-bezier(0.165, 0.84, 0.44, 1) both;
+}
+
+@keyframes pm-slide-top {
+    0% { transform: translateY(0); }
+    50% { transform: translateY(-70px) rotate(90deg); }
+    60% { transform: translateY(-70px) rotate(90deg); }
+    100% { transform: translateY(-8px) rotate(90deg); }
+}
+
+.pm-tx-post {
+    width: 63px;
+    height: 75px;
+    background-color: #4b5563;
+    position: absolute;
+    z-index: 11;
+    bottom: 10px;
+    top: 120px;
+    border-radius: 6px;
+    overflow: hidden;
+}
+
+.pm-tx-post-line {
+    width: 47px;
+    height: 9px;
+    background-color: #1f2937;
+    position: absolute;
+    border-radius: 0 0 3px 3px;
+    right: 8px;
+    top: 8px;
+}
+
+.pm-tx-post-line::before {
+    content: '';
+    position: absolute;
+    width: 47px;
+    height: 9px;
+    background-color: #374151;
+    top: -8px;
+}
+
+.pm-tx-screen {
+    width: 47px;
+    height: 23px;
+    background-color: #e5e7eb;
+    position: absolute;
+    top: 22px;
+    right: 8px;
+    border-radius: 3px;
+}
+
+.pm-tx-dollar {
+    position: absolute;
+    font-size: 16px;
+    font-family: 'Lexend Deca', 'Aleo', sans-serif;
+    width: 100%;
+    left: 0;
+    top: 0;
+    color: #93c5fd;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 0.25s ease, transform 0.35s ease;
+}
+
+.pm-tx-btn:hover:not(:disabled) .pm-tx-dollar,
+.pm-tx-btn:active .pm-tx-dollar {
+    animation: pm-fade-in 0.25s 0.35s backwards;
+}
+
+@keyframes pm-fade-in {
+    0% { opacity: 0; transform: translateY(-5px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+
+/* El check solo aparece cuando se hace clic (estado is-confirmed) */
+.pm-tx-check {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 20px;
+    height: 20px;
+    margin: -10px 0 0 -10px;
+    opacity: 0;
+    transform: scale(0.3) rotate(-20deg);
+    transition: opacity 0.25s ease 0.12s, transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.pm-tx-btn.is-confirmed .pm-tx-dollar {
+    opacity: 0 !important;
+    animation: none !important;
+    transform: translateY(-10px) scale(0.4);
+}
+
+.pm-tx-btn.is-confirmed .pm-tx-check {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+    filter: drop-shadow(0 0 6px rgba(34, 197, 94, 0.85));
+}
+
+@keyframes pm-slide-post {
+    50% { transform: translateY(0); }
+    100% { transform: translateY(-70px); }
+}
+
+@media only screen and (max-width: 600px) {
+    .pm-modal {
+        width: 100%;
+        max-height: calc(100dvh - 20px);
+        border-radius: 20px;
+    }
+
+    .pm-form {
+        padding: 18px;
+        gap: 16px;
+    }
+
+    .pm-title { font-size: 19px; margin: 2px 30px 0; }
+    .pm-product { margin: -8px 24px 0; font-size: 12px; }
+    .pm-close { top: 10px; right: 12px; }
+
+    .pm-payment-options { gap: 8px; }
+    .pm-option { height: 52px; }
+    .pm-option svg { height: 16px; }
+    .pm-option[name='apple-pay'] svg,
+    .pm-option[name='google-pay'] svg { height: 19px; }
+
+    .pm-separator > p { font-size: 10px; }
+
+    .pm-credit-card-info { gap: 12px; }
+    .pm-card-row { grid-template-columns: 1fr; gap: 12px; }
+    .pm-split { gap: 12px; }
+    .pm-input-field { height: 38px; font-size: 13px; }
+    .pm-tx-new { font-size: 20px; }
+}
+
+@media only screen and (max-width: 480px) {
+    .pm-overlay { padding: 8px; }
+    .pm-form { padding: 14px; gap: 14px; }
+
+    .pm-payment-options { gap: 6px; }
+    .pm-option { height: 48px; border-radius: 9px; }
+    .pm-option svg { height: 14px; }
+    .pm-option[name='apple-pay'] svg,
+    .pm-option[name='google-pay'] svg { height: 17px; }
+
+    .pm-separator > p { font-size: 9px; }
+    .pm-split { grid-template-columns: 1.4fr 1fr; gap: 8px; }
+
+    .pm-tx-btn { height: 92px; }
+    .pm-tx-btn:hover:not(:disabled) { width: 200px; }
+    .pm-tx-left { width: 90px; height: 92px; }
+    .pm-tx-right { width: calc(100% - 90px); }
+    .pm-tx-new { font-size: 16px; margin-left: 10px; }
+    .pm-tx-arrow { width: 16px; height: 16px; margin-right: 10px; }
+
+    .pm-tx-card { width: 54px; height: 36px; }
+    .pm-tx-card-line { width: 50px; height: 10px; margin-top: 5px; }
+    .pm-tx-buttons {
+        width: 6px;
+        height: 6px;
+        margin: 8px 0 0 -23px;
+        box-shadow: 0 -8px 0 0 #1e3a8a, 0 8px 0 0 #3b82f6;
+    }
+
+    .pm-tx-post { width: 50px; height: 60px; top: 92px; bottom: 6px; }
+    .pm-tx-post-line { width: 38px; height: 7px; right: 6px; top: 6px; }
+    .pm-tx-post-line::before { width: 38px; height: 7px; top: -7px; }
+    .pm-tx-screen { width: 38px; height: 18px; top: 18px; right: 6px; }
+    .pm-tx-dollar { font-size: 13px; }
+    .pm-tx-check { width: 16px; height: 16px; margin: -8px 0 0 -8px; }
+    .pm-tx-numbers { left: 20px; top: 42px; box-shadow: 0 -14px 0 0 #6b7280, 0 14px 0 0 #6b7280; }
+    .pm-tx-numbers-line2 { left: 20px; top: 54px; box-shadow: 0 -14px 0 0 #9ca3af, 0 14px 0 0 #9ca3af; }
+
+    @keyframes pm-slide-top {
+        0% { transform: translateY(0); }
+        50% { transform: translateY(-46px) rotate(90deg); }
+        60% { transform: translateY(-46px) rotate(90deg); }
+        100% { transform: translateY(-6px) rotate(90deg); }
+    }
+
+    @keyframes pm-slide-post {
+        50% { transform: translateY(0); }
+        100% { transform: translateY(-52px); }
+    }
+}

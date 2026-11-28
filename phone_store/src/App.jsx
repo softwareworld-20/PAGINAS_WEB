@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import data from './data.json'
 
@@ -8,12 +8,36 @@ import TextAnimation from './components/TextAnimation'
 import StaggeredMenu from './components/StaggeredMenu'
 import FluidMorphBg from './components/FluidMorphBg'
 import AdminPanel from './components/AdminPanel'
+import PaymentModal from './components/PaymentModal'
+import ArticlesSection from './components/ArticlesSection'
 
 const DEFAULT_PRODUCTS = []
 
 const DEFAULT_USERS = []
 
 const DEFAULT_ORDERS = []
+
+// Reset único de los datos persistidos para arrancar QA desde cero.
+// Se ejecuta antes de inicializar cualquier estado, por lo que pedidos,
+// usuarios, productos y sesión quedan vacíos en la primera carga.
+const STORAGE_KEYS = ['aura_products', 'aura_users', 'aura_orders', 'aura_current_user']
+const DATA_RESET_KEY = 'aura_data_version'
+const DATA_RESET_VERSION = 'qa-clean-1'
+
+function resetPersistedData() {
+  if (typeof window === 'undefined') return
+  try {
+    // ?reset-data=1 permite repetir la limpieza en cualquier momento durante QA.
+    const force = new URLSearchParams(window.location.search).has('reset-data')
+    if (!force && localStorage.getItem(DATA_RESET_KEY) === DATA_RESET_VERSION) return
+    STORAGE_KEYS.forEach((key) => localStorage.removeItem(key))
+    localStorage.setItem(DATA_RESET_KEY, DATA_RESET_VERSION)
+  } catch {
+    // localStorage no disponible: se ignora y se usan los valores por defecto.
+  }
+}
+
+resetPersistedData()
 
 const VIEWS = {
   home: { bodyClass: 'home-view', title: 'AURA' },
@@ -79,44 +103,6 @@ function SearchInput({ visible, value, onChange }) {
   )
 }
 
-function ProductCard({ product, onBuy }) {
-  return (
-    <div className="product-item">
-      <div className="card shadow">
-        <img src={product.image} alt={product.alt || product.title} className="product-img" />
-      </div>
-      <div className="product-info">
-        <span className="product-category-tag">{product.category || 'Dispositivo'}</span>
-        <h2>{product.title}</h2>
-        {product.description ? (
-          <div
-            className="product-rich-desc"
-            dangerouslySetInnerHTML={{ __html: product.description }}
-          />
-        ) : (
-          <p className="product-no-desc">Sin descripción adicional.</p>
-        )}
-        <div className="price-action">
-          <div>
-            <p className="price">Precio: {product.price}</p>
-            <p className="stock-info">Stock: {product.stock ?? 0} disponibles</p>
-          </div>
-          <button
-            type="button"
-            className="buy-btn"
-            disabled={product.stock <= 0}
-            onClick={() => onBuy(product)}
-          >
-            {product.stock <= 0 ? 'AGOTADO' : (
-              <>COMPRAR <i className="fa fa-credit-card" aria-hidden="true" /></>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
 function NewsSection({ visible }) {
   return (
     <div className="news-container" id="ultimate-section" style={{ display: visible ? 'flex' : 'none' }}>
@@ -132,116 +118,261 @@ function NewsSection({ visible }) {
   )
 }
 
-function OrderSection({ product, visible, onConfirmOrder }) {
-  const [ordered, setOrdered] = useState(false)
+function OrderSection({ product, visible, orders = [], onConfirmOrder, currentUser, onNavigate }) {
+  const [authRequiredPrompt, setAuthRequiredPrompt] = useState(false)
+  const [paymentOpen, setPaymentOpen] = useState(false)
+  const [selectedOrderId, setSelectedOrderId] = useState(null)
+  const [success, setSuccess] = useState(false)
+
+  // Al seleccionar un producto nuevo desde ARTÍCULOS, el panel derecho vuelve a mostrarlo.
+  useEffect(() => {
+    setSelectedOrderId(null)
+  }, [product])
+
+  const userOrders = useMemo(() => {
+    const list = orders.filter((order) =>
+      currentUser
+        ? order.customerEmail === currentUser.email || !order.customerEmail
+        : true
+    )
+    return [...list].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+  }, [orders, currentUser])
+
+  const latestOrder = userOrders[0] ?? null
+  const showingProduct = Boolean(product) && !selectedOrderId
+  const detailOrder = userOrders.find((order) => order.id === selectedOrderId) ?? latestOrder
 
   const handleOrder = () => {
     if (!product) return
-    onConfirmOrder(product)
-    setOrdered(true)
-    setTimeout(() => setOrdered(false), 3500)
+    // El formulario de pago solo se abre si hay sesión iniciada / cuenta registrada.
+    if (!currentUser) {
+      setAuthRequiredPrompt(true)
+      return
+    }
+    setAuthRequiredPrompt(false)
+    setPaymentOpen(true)
+  }
+
+  const handleConfirm = (orderedProduct, paymentMethod) => {
+    onConfirmOrder(orderedProduct, paymentMethod)
+    setSuccess(true)
+    setTimeout(() => setSuccess(false), 3500)
   }
 
   return (
     <div className="pedido-container" id="pedido-section" style={{ display: visible ? 'block' : 'none' }}>
-      <div className="pedido-layout">
-        <div className="pedido-image-box">
-          <img
-            id="pedido-img"
-            src={product?.image ?? ''}
-            alt={product?.title ?? ''}
-            className="pedido-img"
-            style={{ display: product ? 'block' : 'none' }}
-          />
-          <div
-            id="pedido-placeholder"
-            className="pedido-placeholder"
-            style={{ display: product ? 'none' : 'flex' }}
-          >
-            <svg className="placeholder-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="none" viewBox="0 0 24 24">
-              <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="m3 16 5-7 6 6.5m6.5 2.5L16 13l-4.286 6M14 10h.01M4 19h16a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1Z" />
+      {authRequiredPrompt && !currentUser && (
+        <div className="auth-notice-banner">
+          <div className="auth-notice-content">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="8" x2="12" y2="12" />
+              <line x1="12" y1="16" x2="12.01" y2="16" />
             </svg>
-            <p>Selecciona un producto</p>
+            <span>Debes iniciar sesión o crear una cuenta para confirmar un pedido o compra.</span>
+          </div>
+          <div className="auth-notice-actions">
+            <button type="button" className="pedido-btn primary small" onClick={() => onNavigate('login')}>
+              Iniciar sesión
+            </button>
+            <button type="button" className="pedido-btn secondary small" onClick={() => onNavigate('registrar')}>
+              Registrarse
+            </button>
           </div>
         </div>
+      )}
 
-        <div className="pedido-info">
-          <h1 id="pedido-title" className="pedido-title">
-            {product ? product.title : 'Selecciona un producto'}
-          </h1>
+      {success && (
+        <div className="order-success-banner">
+          <i className="fa fa-check-circle" aria-hidden="true" /> ¡Pedido confirmado! Ya está en tu historial.
+        </div>
+      )}
 
-          <div className="pedido-meta">
-            <p id="pedido-price" className="pedido-price">{product ? product.price : '—'}</p>
-            <div className="pedido-rating">
-              <div className="stars">
-                <i className="fa fa-star" />
-                <i className="fa fa-star" />
-                <i className="fa fa-star" />
-                <i className="fa fa-star" />
-                <i className="fa fa-star" />
-              </div>
-              <span>(5.0)</span>
-              <a href="#">128 Reseñas</a>
+      <div className="orders-layout">
+        {/* LATERAL IZQUIERDO: lista de pedidos con fecha y precio */}
+        <aside className="orders-list-panel">
+          <div className="orders-list-header">
+            <h2>Mis pedidos</h2>
+            <span className="counter-pill">{userOrders.length} {userOrders.length === 1 ? 'pedido' : 'pedidos'}</span>
+          </div>
+
+          {userOrders.length === 0 ? (
+            <div className="orders-empty">
+              <svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.4">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M6 2h12a1 1 0 0 1 1 1v18l-7-4-7 4V3a1 1 0 0 1 1-1Z" />
+              </svg>
+              <p>Aún no tienes pedidos.</p>
+              <small>Elige un artículo en ARTÍCULOS y añádelo al carrito.</small>
             </div>
-          </div>
+          ) : (
+            <ul className="orders-list">
+              {userOrders.map((order, index) => {
+                const isActive = !showingProduct && detailOrder?.id === order.id
+                return (
+                  <li key={order.id}>
+                    <button
+                      type="button"
+                      className={`order-list-item${isActive ? ' active' : ''}${index === 0 ? ' is-latest' : ''}`}
+                      onClick={() => setSelectedOrderId(order.id)}
+                    >
+                      <span className="order-item-top">
+                        <span className="order-item-id">#{order.id.slice(-6)}</span>
+                        {index === 0 && <span className="order-latest-badge">Más reciente</span>}
+                      </span>
+                      <span className="order-item-title">{order.productTitle}</span>
+                      <span className="order-item-bottom">
+                        <span className="order-item-date">
+                          <i className="fa fa-calendar-o" aria-hidden="true" /> {order.date}
+                        </span>
+                        <span className="order-item-price">{order.price}</span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
 
-          <div className="pedido-actions">
-            <button type="button" className="pedido-btn secondary">
-              <i className="fa fa-heart" /> Añadir a favoritos
+          {product && !showingProduct && (
+            <button type="button" className="pedido-btn secondary small orders-back-btn" onClick={() => setSelectedOrderId(null)}>
+              <i className="fa fa-arrow-left" aria-hidden="true" /> Volver al nuevo pedido
             </button>
-            <button
-              type="button"
-              className="pedido-btn primary"
-              disabled={!product}
-              onClick={handleOrder}
-            >
-              <i className="fa fa-shopping-cart" /> {ordered ? '¡Pedido Confirmado!' : 'Añadir al carrito'}
-            </button>
-          </div>
+          )}
+        </aside>
 
-          <hr className="pedido-divider" />
-
-          <div id="pedido-features" className="pedido-features">
-            {product ? (
-              <>
-                <p><strong>Categoría:</strong> {product.category || 'General'}</p>
-                <p><strong>Stock disponible:</strong> {product.stock ?? 0} unidades</p>
-                {product.description && (
-                  <div
-                    className="pedido-desc-content"
-                    dangerouslySetInnerHTML={{ __html: product.description }}
-                  />
+        {/* LADO DERECHO: producto seleccionado o pedido más reciente */}
+        <div className="orders-detail-panel">
+          {showingProduct ? (
+            <div className="order-detail-card">
+              <div className="detail-image-box">
+                <img src={product.image} alt={product.title} className="pedido-img" />
+              </div>
+              <div className="detail-info">
+                <span className="detail-eyebrow">NUEVO PEDIDO</span>
+                <h2 className="pedido-title">{product.title}</h2>
+                <div className="pedido-meta">
+                  <p className="pedido-price">{product.price}</p>
+                </div>
+                <div className="pedido-actions">
+                  <button type="button" className="pedido-btn primary" onClick={handleOrder}>
+                    <i className="fa fa-shopping-cart" /> Añadir al carrito
+                  </button>
+                  {latestOrder && (
+                    <button type="button" className="pedido-btn secondary" onClick={() => setSelectedOrderId(latestOrder.id)}>
+                      Ver último pedido
+                    </button>
+                  )}
+                </div>
+                <hr className="pedido-divider" />
+                <div className="pedido-features">
+                  <p><strong>Categoría:</strong> {product.category || 'General'}</p>
+                  <p><strong>Stock disponible:</strong> {product.stock ?? 0} unidades</p>
+                  {product.description && (
+                    <div className="pedido-desc-content" dangerouslySetInnerHTML={{ __html: product.description }} />
+                  )}
+                  <p style={{ marginTop: '18px', opacity: 0.8 }}>
+                    Producto de alta gama seleccionado desde AURA. Envío prioritario y garantía oficial incluida.
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : detailOrder ? (
+            <div className="order-detail-card">
+              <div className="detail-image-box">
+                {detailOrder.image ? (
+                  <img src={detailOrder.image} alt={detailOrder.productTitle} className="pedido-img" />
+                ) : (
+                  <div className="pedido-placeholder">
+                    <svg className="placeholder-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="64" height="64" fill="none" viewBox="0 0 24 24">
+                      <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="m3 16 5-7 6 6.5m6.5 2.5L16 13l-4.286 6M14 10h.01M4 19h16a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1Z" />
+                    </svg>
+                    <p>Imagen no disponible</p>
+                  </div>
                 )}
-                <p style={{ marginTop: '18px', opacity: 0.8 }}>
-                  Producto de alta gama seleccionado desde AURA. Envío prioritario y garantía oficial incluida.
+              </div>
+              <div className="detail-info">
+                <span className="detail-eyebrow">
+                  {detailOrder.id === latestOrder?.id ? 'PEDIDO MÁS RECIENTE' : 'DETALLE DEL PEDIDO'}
+                </span>
+                <h2 className="pedido-title">{detailOrder.productTitle}</h2>
+                <div className="pedido-meta">
+                  <p className="pedido-price">{detailOrder.price}</p>
+                </div>
+                <div className="detail-meta">
+                  <p><strong>Fecha:</strong> {detailOrder.date}</p>
+                  <p><strong>Estado:</strong> <span className="status-pill completed">{detailOrder.status || 'Completado'}</span></p>
+                  <p><strong>Pedido:</strong> #{detailOrder.id.slice(-6)}</p>
+                  {detailOrder.paymentMethod && (
+                    <p><strong>Método de pago:</strong> {detailOrder.paymentMethod}</p>
+                  )}
+                </div>
+                <hr className="pedido-divider" />
+                <p style={{ opacity: 0.85, lineHeight: 1.7 }}>
+                  Producto de alta gama seleccionado desde AURA. Envío prioritario y garantía oficial incluidos.
                 </p>
-              </>
-            ) : (
-              <p>
-                Haz clic en el botón <strong>COMPRAR</strong> de cualquier producto en ARTÍCULOS para ver aquí el detalle de tu pedido.
-              </p>
-            )}
-          </div>
+              </div>
+            </div>
+          ) : (
+            <div className="order-detail-card order-detail-empty">
+              <div className="pedido-placeholder">
+                <svg className="placeholder-icon" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="72" height="72" fill="none" viewBox="0 0 24 24">
+                  <path stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.4" d="M3 16 8 9l6 6.5m7 2.5L16 13l-4.286 6M14 10h.01M4 19h16a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1Z" />
+                </svg>
+                <h3>Selecciona un pedido</h3>
+                <p>Haz clic en el botón <strong>COMPRAR</strong> de cualquier producto en ARTÍCULOS para crear tu primer pedido.</p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <PaymentModal
+        open={paymentOpen}
+        product={product}
+        currentUser={currentUser}
+        onClose={() => setPaymentOpen(false)}
+        onConfirm={handleConfirm}
+      />
     </div>
   )
 }
 
-function LoginSection({ visible, onNavigate, onLogin }) {
+function LoginSection({ visible, onNavigate, onLogin, users = [] }) {
+  const [error, setError] = useState('')
   if (!visible) return null
 
   const handleSubmit = (event) => {
     event.preventDefault()
+    setError('')
     const formData = new FormData(event.currentTarget)
-    const email = formData.get('email')
-    onLogin?.({ name: email.split('@')[0], email, role: 'Cliente' })
+    const email = formData.get('email')?.toString().trim().toLowerCase()
+    const password = formData.get('password')?.toString()
+
+    // Validar si existe el usuario o credenciales básicas
+    const foundUser = users.find((u) => u.email?.toLowerCase() === email)
+    if (foundUser) {
+      if (foundUser.password && foundUser.password !== password) {
+        setError('Contraseña incorrecta.')
+        return
+      }
+      onLogin?.(foundUser)
+    } else {
+      // Si no existe pero es admin por convención o un usuario nuevo
+      const newUser = {
+        name: email.split('@')[0],
+        email,
+        password,
+        role: email.includes('admin') ? 'Admin' : 'Cliente'
+      }
+      onLogin?.(newUser)
+    }
     onNavigate('perfil')
   }
 
   return (
     <section className="auth-container" aria-label="Iniciar sesión">
       <form className="auth-card" onSubmit={handleSubmit}>
+        {error && <div className="auth-alert error">{error}</div>}
         <label className="auth-field">
           <span>Correo</span>
           <input type="email" name="email" placeholder="tu@correo.com" required />
@@ -262,21 +393,38 @@ function LoginSection({ visible, onNavigate, onLogin }) {
   )
 }
 
-function RegisterSection({ visible, onNavigate, onRegister }) {
+function RegisterSection({ visible, onNavigate, onRegister, users = [] }) {
+  const [error, setError] = useState('')
   if (!visible) return null
 
   const handleSubmit = (event) => {
     event.preventDefault()
+    setError('')
     const formData = new FormData(event.currentTarget)
-    const name = formData.get('name')
-    const email = formData.get('email')
-    onRegister?.({ name, email, role: 'Cliente' })
+    const name = formData.get('name')?.toString().trim()
+    const email = formData.get('email')?.toString().trim().toLowerCase()
+    const password = formData.get('password')?.toString()
+
+    if (users.some((u) => u.email?.toLowerCase() === email)) {
+      setError('Ya existe una cuenta con este correo electrónico.')
+      return
+    }
+
+    const newUser = {
+      name,
+      email,
+      password,
+      role: email.includes('admin') ? 'Admin' : 'Cliente',
+      date: new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })
+    }
+    onRegister?.(newUser)
     onNavigate('perfil')
   }
 
   return (
     <section className="auth-container" aria-label="Registrar">
       <form className="auth-card" onSubmit={handleSubmit}>
+        {error && <div className="auth-alert error">{error}</div>}
         <label className="auth-field">
           <span>Nombre</span>
           <input type="text" name="name" placeholder="Tu nombre" required />
@@ -301,8 +449,52 @@ function RegisterSection({ visible, onNavigate, onRegister }) {
   )
 }
 
-function ProfileSection({ visible, currentUser, onNavigate }) {
+function ProfileSection({ visible, currentUser, onNavigate, onLogout }) {
   if (!visible) return null
+
+  if (!currentUser) {
+    return (
+      <section className="auth-container" aria-label="Perfil">
+        <div className="auth-card profile-card">
+          <div className="profile-avatar" aria-hidden="true">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="64"
+              height="64"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" />
+              <path d="M9 10a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" />
+              <path d="M6.168 18.849a4 4 0 0 1 3.832 -2.849h4a4 4 0 0 1 3.834 2.855" />
+            </svg>
+          </div>
+          <h2 className="profile-name">No has iniciado sesión</h2>
+          <p className="profile-email">Crea tu cuenta o inicia sesión para gestionar tus pedidos y compras.</p>
+          <div style={{ display: 'flex', gap: '12px', marginTop: '20px', flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button
+              type="button"
+              className="pedido-btn primary"
+              onClick={() => onNavigate('login')}
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              className="pedido-btn secondary"
+              onClick={() => onNavigate('registrar')}
+            >
+              Registrarse
+            </button>
+          </div>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section className="auth-container" aria-label="Perfil">
@@ -328,15 +520,24 @@ function ProfileSection({ visible, currentUser, onNavigate }) {
         <p className="profile-email">{currentUser?.email || 'usuario@aura.com'}</p>
         <div className="profile-details">
           <p><strong>Estado:</strong> Sesión activa</p>
-          <p><strong>Miembro:</strong> {currentUser?.role || 'AURA'}</p>
+          <p><strong>Rol:</strong> {currentUser?.role || 'Cliente'}</p>
         </div>
-        <div style={{ marginTop: '20px' }}>
+        <div style={{ display: 'flex', gap: '12px', marginTop: '20px', flexWrap: 'wrap', justifyContent: 'center' }}>
+          {currentUser?.role === 'Admin' && (
+            <button
+              type="button"
+              className="pedido-btn secondary"
+              onClick={() => onNavigate('administracion')}
+            >
+              Ir a Administración
+            </button>
+          )}
           <button
             type="button"
-            className="pedido-btn secondary"
-            onClick={() => onNavigate('administracion')}
+            className="pedido-btn secondary btn-logout"
+            onClick={onLogout}
           >
-            Ir a Administración
+            <i className="fa fa-sign-out" aria-hidden="true" /> Cerrar sesión
           </button>
         </div>
       </div>
@@ -379,12 +580,13 @@ export default function App() {
     }
   })
 
+  // Por defecto, null para usuarios nuevos / primera visita
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = localStorage.getItem('aura_current_user')
-      return saved ? JSON.parse(saved) : { name: 'Admin AURA', email: 'admin@aura.com', role: 'Admin' }
+      return saved ? JSON.parse(saved) : null
     } catch {
-      return { name: 'Admin AURA', email: 'admin@aura.com', role: 'Admin' }
+      return null
     }
   })
 
@@ -399,6 +601,14 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('aura_orders', JSON.stringify(orders))
   }, [orders])
+
+  useEffect(() => {
+    if (currentUser) {
+      localStorage.setItem('aura_current_user', JSON.stringify(currentUser))
+    } else {
+      localStorage.removeItem('aura_current_user')
+    }
+  }, [currentUser])
 
   const view = PATH_VIEWS[location.pathname] ?? 'home'
   const { bodyClass, title } = VIEWS[view]
@@ -419,8 +629,18 @@ export default function App() {
     routerNavigate(path)
   }
 
+  const handleLogout = () => {
+    setCurrentUser(null)
+    navigate('home')
+  }
+
   const buy = (product) => {
     setSelectedProduct(product)
+    if (!currentUser) {
+      navigate('pedido')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      return
+    }
     navigate('pedido')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -443,15 +663,27 @@ export default function App() {
     )
   }
 
-  const handleConfirmOrder = (product) => {
+  const handleConfirmOrder = (product, paymentMethod = 'paypal') => {
+    const methodLabels = {
+      paypal: 'PayPal',
+      'apple-pay': 'Apple Pay',
+      'google-pay': 'Google Pay',
+    }
+    const now = Date.now()
     const newOrder = {
-      id: `ord-${Date.now()}`,
+      id: `ord-${now}`,
       productTitle: product.title,
       price: product.price,
-      date: new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }),
+      image: product.image ?? '',
+      date: new Date(now).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }),
       status: 'Confirmado',
+      paymentMethod: methodLabels[paymentMethod] || 'Tarjeta de crédito',
+      customerEmail: currentUser?.email ?? null,
+      customerName: currentUser?.name ?? null,
+      createdAt: now,
     }
     setOrders((prev) => [newOrder, ...prev])
+    setSelectedProduct(null)
   }
 
   const handleRegisterUser = (newUser) => {
@@ -544,9 +776,17 @@ export default function App() {
           <button
             type="button"
             className="profile-trigger"
-            aria-label="Abrir perfil o administración"
-            onClick={() => navigate(isAdminView ? 'home' : 'login')}
-            title={isAdminView ? 'Ir a Tienda' : 'Iniciar Sesión'}
+            aria-label={currentUser ? `Perfil de ${currentUser.name}` : 'Iniciar sesión'}
+            onClick={() => {
+              if (isAdminView) {
+                navigate('home')
+              } else if (currentUser) {
+                navigate('perfil')
+              } else {
+                navigate('login')
+              }
+            }}
+            title={isAdminView ? 'Ir a Tienda' : currentUser ? `Perfil: ${currentUser.name}` : 'Iniciar Sesión'}
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
@@ -610,46 +850,43 @@ export default function App() {
         />
 
         {/* Catálogo dinámico de productos en /articulos */}
-        <div
-          className="product-container"
-          id="product-section"
-          style={{ display: view === 'articulos' ? 'flex' : 'none' }}
-        >
-          {filteredProducts.length === 0 ? (
-            <p className="empty-state">
-              {searchQuery ? 'No se encontraron artículos que coincidan con tu búsqueda.' : 'Aún no hay artículos disponibles.'}
-            </p>
-          ) : (
-            filteredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} onBuy={buy} />
-            ))
-          )}
-        </div>
+        <ArticlesSection
+          visible={view === 'articulos'}
+          products={filteredProducts}
+          searchQuery={searchQuery}
+          onBuy={buy}
+        />
 
         <NewsSection visible={view === 'ultimate'} />
 
         <OrderSection
           product={selectedProduct}
           visible={view === 'pedido'}
+          orders={orders}
           onConfirmOrder={handleConfirmOrder}
+          currentUser={currentUser}
+          onNavigate={navigate}
         />
 
         <LoginSection
           visible={view === 'login'}
           onNavigate={navigate}
           onLogin={setCurrentUser}
+          users={users}
         />
 
         <RegisterSection
           visible={view === 'registrar'}
           onNavigate={navigate}
           onRegister={handleRegisterUser}
+          users={users}
         />
 
         <ProfileSection
           visible={view === 'perfil'}
           currentUser={currentUser}
           onNavigate={navigate}
+          onLogout={handleLogout}
         />
 
         {/* Panel de administración avanzado */}

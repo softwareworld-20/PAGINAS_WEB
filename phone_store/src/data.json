@@ -1,36 +1,4 @@
 {
   "products": [],
-  "news": [
-    {
-      "badge": "LANZAMIENTO",
-      "featured": true,
-      "title": "Samsung Galaxy S26 Ultra oficial: 200 MP + S Pen y Galaxy AI 2.0",
-      "date": "12 de agosto de 2026",
-      "excerpt": "Samsung presentó oficialmente el Galaxy S26 Ultra con sensor principal de 200 MP, S Pen integrado de nueva generación y la segunda generación de Galaxy AI, que incluye edición generativa en tiempo real y traducción simultánea offline. Llegará a México a partir del 5 de septiembre."
-    },
-    {
-      "badge": "APPLE",
-      "title": "iPhone 17 Pro Max: chasis unibody de titanio y chip A19 Pro",
-      "date": "8 de agosto de 2026",
-      "excerpt": "Apple reveló el iPhone 17 Pro Max con un nuevo diseño unibody, pantalla de 6.9\", batería de mayor capacidad y el procesador A19 Pro fabricado en 2 nm. Apple Intelligence se potencia con funciones multimodales avanzadas."
-    },
-    {
-      "badge": "GOOGLE",
-      "title": "Pixel 10 Pro XL: Tensor G5 y cámara con IA proactiva",
-      "date": "5 de agosto de 2026",
-      "excerpt": "Google lanzó la serie Pixel 10. El modelo Pro XL incorpora el Tensor G5, zoom óptico 10x mejorado y la función “Magic Editor” que ahora sugiere ediciones automáticas según el contexto de la foto."
-    },
-    {
-      "badge": "XIAOMI",
-      "title": "Xiaomi 17 Ultra: óptica Leica de tercera generación",
-      "date": "2 de agosto de 2026",
-      "excerpt": "Xiaomi y Leica presentaron el 17 Ultra con sistema de cámaras de 50 MP + 200 MP periscopio y un nuevo modo “Master Raw” pensado para fotógrafos profesionales. Carga hiper-rápida de 120 W."
-    },
-    {
-      "badge": "INDUSTRIA",
-      "title": "Qualcomm Snapdragon 8 Elite Gen 2: el nuevo rey del rendimiento",
-      "date": "28 de julio de 2026",
-      "excerpt": "Qualcomm anunció el Snapdragon 8 Elite Gen 2, fabricado en proceso de 2 nm. Promete un 35 % más de rendimiento en CPU y un 40 % de mejora en eficiencia energética. Los primeros dispositivos llegarán en el último trimestre de 2026."
-    }
-  ]
+  "news": []
 }
